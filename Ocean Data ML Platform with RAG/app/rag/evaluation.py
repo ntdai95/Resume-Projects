@@ -1,4 +1,5 @@
 import json
+import re
 from dataclasses import asdict, dataclass
 from app.core.settings import settings
 from app.ml.experiment_tracker import log_run
@@ -69,6 +70,19 @@ def _normalize(text):
     return " ".join(text.lower().split())
 
 
+def _term_matches(term, text):
+    """Does `term` occur in `text` as the start of a word?
+
+    This used to be a bare `term in text` substring test, which matched inside
+    words and silently inflated both metrics: "onc" (meaning Ocean Networks
+    Canada) also matches "concentration", and "temp" also matches "template".
+    Anchoring to a word boundary keeps the eval set's intent -- "temp" is still
+    meant to find "temperature", and "r2" to find "r2_score" -- while dropping
+    the mid-word matches that were never relevance.
+    """
+    return re.search(r"\b" + re.escape(_normalize(term)), text) is not None
+
+
 def evaluate_retriever(retriever, examples=None, top_k=None):
     examples = examples or default_eval_set()
     top_k = top_k or settings.rag_eval_top_k
@@ -85,7 +99,7 @@ def evaluate_retriever(retriever, examples=None, top_k=None):
             returned_dataset_ids.append(str(row.get("dataset_id", "")))
             row_matched = False
             for term in example.relevant_terms:
-                if _normalize(term) in text:
+                if _term_matches(term, text):
                     matched_terms.add(term)
                     row_matched = True
 

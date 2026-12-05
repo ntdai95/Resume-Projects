@@ -1,4 +1,3 @@
-import torch
 import json
 from app.core.settings import settings
 from app.rag.evaluation import evaluate_retriever, save_retrieval_eval
