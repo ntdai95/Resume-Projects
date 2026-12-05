@@ -15,6 +15,18 @@ defaults:
   run:
     working-directory: "Ocean Data ML Platform with RAG"
 
+env:
+  # PySpark 3.5 on a JDK 17 runner needs these opened or the shuffle manager
+  # fails with "cannot access class sun.nio.ch.DirectBuffer". The Windows
+  # launcher sets its own defaults, which is why test_spark_harmonize passes
+  # locally and not on Linux.
+  JDK_JAVA_OPTIONS: >-
+    --add-opens=java.base/java.lang=ALL-UNNAMED
+    --add-opens=java.base/java.nio=ALL-UNNAMED
+    --add-opens=java.base/sun.nio.ch=ALL-UNNAMED
+    --add-opens=java.base/java.util=ALL-UNNAMED
+  SPARK_LOCAL_IP: 127.0.0.1
+
 jobs:
   pytest:
     runs-on: ubuntu-latest
@@ -30,9 +42,8 @@ jobs:
           cache: pip
           cache-dependency-path: "Ocean Data ML Platform with RAG/requirements.txt"
 
-      # pyspark launches a local JVM, so test_spark_harmonize needs a JDK.
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -42,7 +53,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # The suite builds its own fixtures, so no NOAA or ONC source files are
-      # needed and nothing here depends on data/ being present.
+      # -rA and --tb=long so a failure is readable from the job summary instead
+      # of arriving as a bare "exit code 1". The suite builds its own fixtures,
+      # so no NOAA or ONC source files are needed and nothing depends on data/.
       - name: Run tests
-        run: python -m pytest tests/ -q
+        run: python -m pytest tests/ -rA --tb=long -p no:cacheprovider
