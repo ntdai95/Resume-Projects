@@ -53,8 +53,24 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # -rA and --tb=long so a failure is readable from the job summary instead
-      # of arriving as a bare "exit code 1". The suite builds its own fixtures,
-      # so no NOAA or ONC source files are needed and nothing depends on data/.
+      # The output is mirrored into the job summary, not just the step log, so a
+      # failure is readable without pulling the log archive. A bare run reports
+      # only "Process completed with exit code 1", which says nothing about
+      # which test broke. The suite builds its own fixtures, so no NOAA or ONC
+      # source files are needed and nothing depends on data/.
       - name: Run tests
-        run: python -m pytest tests/ -rA --tb=long -p no:cacheprovider
+        run: |
+          set -o pipefail
+          python -m pytest tests/ -rA --tb=short -p no:cacheprovider 2>&1 | tee pytest.log
+        shell: bash
+
+      - name: Publish the test output
+        if: always()
+        run: |
+          {
+            echo '## pytest'
+            echo '```'
+            tail -c 60000 pytest.log || echo 'no pytest.log produced'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
