@@ -86,13 +86,11 @@ def test_kelvin_conversion_only_applies_to_temperature(spark):
 
 
 def test_unmapped_variables_pass_through_unchanged(spark):
-    """Pressure_db and windspeed have no canonical mapping, so they keep their
-    source name. This is what the committed Silver layer actually contains, and
-    the test exists so a future mapping change is a deliberate, visible edit.
-
-    Note `oxygen_corrected`: the mapping covers "oxygen", "dissolved_o2" and
-    "do", none of which match the ONC variable name, so the oxygen branch never
-    fires on the real data and the column stays `oxygen_corrected`.
+    """Oxygen, pressure and wind each come from one provider, so they have no
+    canonical mapping and keep their source names. This is exactly what the
+    committed Silver layer contains, and the test exists so that introducing a
+    mapping for any of them is a deliberate, visible edit rather than a silent
+    relabelling of data already in git.
     """
     rows = [
         {"source_variable": "Pressure_db", "units": "db", "value": 10.0},

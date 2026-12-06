@@ -2,6 +2,23 @@ from pyspark.sql import functions as F
 
 
 def harmonize_observations(df):
+    """Canonicalize variable names and normalize temperature units.
+
+    Canonicalization earns its place where two providers name the same
+    measurement differently: ONC calls water temperature `Temperature` and
+    NOAA calls it `TEMP_C`, and both have to collapse to one name before the
+    series can be combined. Salinity is mapped for the same reason.
+
+    The other three variables are deliberately left under their source names.
+    Oxygen (`oxygen_corrected`), pressure (`Pressure_db`) and wind
+    (`windspeed`) each come from a single provider, so there is no second
+    spelling to reconcile and renaming them would assert a cross-provider
+    mapping that has never been exercised. An earlier version mapped
+    "oxygen" / "dissolved_o2" / "do" to `dissolved_oxygen`; none of those
+    match `oxygen_corrected`, so the branch never fired on real data and the
+    committed Silver layer has always read `oxygen_corrected`. It is removed
+    rather than widened, so the code describes what actually happens.
+    """
     canonical_var = (
         F.when(
             F.lower(F.col("source_variable")).isin(
@@ -12,10 +29,6 @@ def harmonize_observations(df):
         .when(
             F.lower(F.col("source_variable")).isin("salinity", "salt", "practical_salinity"),
             F.lit("sea_water_salinity"),
-        )
-        .when(
-            F.lower(F.col("source_variable")).isin("oxygen", "dissolved_o2", "do"),
-            F.lit("dissolved_oxygen"),
         )
         .otherwise(F.col("source_variable"))
     )
