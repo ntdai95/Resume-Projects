@@ -2,3 +2,11 @@
 __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
+
+# MLflow tracking store: machine-local state. Its meta.yaml bakes an ABSOLUTE
+# artifact_location into every experiment, so a committed store makes the repo
+# unrunnable anywhere else (it publishes the author path and, on Linux, MLflow
+# tries to write to a Windows path and the run fails). Evidence for the runs
+# lives in artifacts/reports/ instead, which IS committed.
+artifacts/mlruns/
+mlruns/

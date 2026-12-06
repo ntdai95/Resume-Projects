@@ -1,27 +1,14 @@
 name: Ocean platform tests
 
-# Manual trigger only until the Linux failure below is understood. The push and
-# pull_request triggers are commented out rather than deleted so re-enabling is
-# a two-line change once the suite is green.
-#
-# OPEN: the suite passes on Windows (7 passed, 37s, and also 7 passed from a
-# clean clone) but fails on ubuntu-latest in 14-19s across four runs. The timing
-# is an import or collection failure, not a test body. Ruled out so far:
-# missing files (a clean clone passes), import case sensitivity (all 29 app.*
-# targets resolve exact-case), the unused torch imports (removed, no change),
-# and the JDK module flags for PySpark (added, no change). Next step is to read
-# the "Run tests" step log in the Actions tab, which the public API does not
-# expose - annotations give only "Process completed with exit code 1" and
-# GITHUB_STEP_SUMMARY does not reach the check-run output field.
 on:
-  # push:
-  #   paths:
-  #     - "Ocean Data ML Platform with RAG/**"
-  #     - ".github/workflows/ocean-tests.yml"
-  # pull_request:
-  #   paths:
-  #     - "Ocean Data ML Platform with RAG/**"
-  #     - ".github/workflows/ocean-tests.yml"
+  push:
+    paths:
+      - "Ocean Data ML Platform with RAG/**"
+      - ".github/workflows/ocean-tests.yml"
+  pull_request:
+    paths:
+      - "Ocean Data ML Platform with RAG/**"
+      - ".github/workflows/ocean-tests.yml"
   workflow_dispatch:
 
 defaults:
@@ -30,9 +17,8 @@ defaults:
 
 env:
   # PySpark 3.5 on a JDK 17 runner needs these opened or the shuffle manager
-  # fails with "cannot access class sun.nio.ch.DirectBuffer". The Windows
-  # launcher sets its own defaults, which is why test_spark_harmonize passes
-  # locally and not on Linux.
+  # fails on sun.nio.ch.DirectBuffer. The Windows launcher sets its own
+  # defaults, so test_spark_harmonize never hits this locally.
   JDK_JAVA_OPTIONS: >-
     --add-opens=java.base/java.lang=ALL-UNNAMED
     --add-opens=java.base/java.nio=ALL-UNNAMED
@@ -66,17 +52,19 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # The output is mirrored into the job summary, not just the step log, so a
-      # failure is readable without pulling the log archive. A bare run reports
-      # only "Process completed with exit code 1", which says nothing about
-      # which test broke. The suite builds its own fixtures, so no NOAA or ONC
-      # source files are needed and nothing depends on data/.
+      # The suite builds its own fixtures, so no NOAA or ONC source files are
+      # needed and nothing depends on data/. artifacts/mlruns is gitignored, so
+      # MLflow creates the experiment here with a runner-local artifact_location
+      # rather than inheriting a committed absolute path.
       - name: Run tests
         run: |
           set -o pipefail
           python -m pytest tests/ -rA --tb=short -p no:cacheprovider 2>&1 | tee pytest.log
         shell: bash
 
+      # Mirrored into the run's Summary page so a failure is readable in the
+      # browser without opening the step log. Note this does NOT surface through
+      # the REST check-runs output field, only in the Actions UI.
       - name: Publish the test output
         if: always()
         run: |
