@@ -252,7 +252,7 @@ so a disagreement stays visible rather than being averaged away.
 
 MRR of 0.7 against doc hit@k of 0.8 says something further: when the right
 document is retrieved it is not always ranked first. Two queries put it at
-rank 2 — the ONC water-temperature question returns salinity above
+rank 2: the ONC water-temperature question returns salinity above
 temperature, and the air-temperature question returns the ocean horizon
 experiment above the air one.
 
