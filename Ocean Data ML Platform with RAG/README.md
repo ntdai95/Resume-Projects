@@ -481,7 +481,7 @@ directly from `data/manifests/source_manifest.jsonl`:
 |---|---|
 | `onc_oxygen.nc` | [doi.org/10.34943/922beebb-a573-477a-9b12-8d0d63b977a3](https://doi.org/10.34943/922beebb-a573-477a-9b12-8d0d63b977a3) (Ocean Networks Canada) |
 | `onc_salinity.nc`, `onc_temperature.nc` | [doi.org/10.34943/39c52da2-0fd7-46d1-88a3-57d284b78d77](https://doi.org/10.34943/39c52da2-0fd7-46d1-88a3-57d284b78d77) (Ocean Networks Canada) |
-| `noaa_pressure.nc`, `noaa_sst.nc` | [fisheries.noaa.gov/.../deep-sea-coral-habitat](https://www.fisheries.noaa.gov/national/habitat-conservation/deep-sea-coral-habitat) (NOAA reference embedded in the file). **The underlying ERDDAP datasets have since been withdrawn** — see [below](#re-downloading-the-six-files-and-what-no-longer-resolves) |
+| `noaa_pressure.nc`, `noaa_sst.nc` | [fisheries.noaa.gov/.../deep-sea-coral-habitat](https://www.fisheries.noaa.gov/national/habitat-conservation/deep-sea-coral-habitat) (NOAA reference embedded in the file). **The underlying ERDDAP datasets have since been withdrawn**; see [below](#re-downloading-the-six-files-and-what-no-longer-resolves) |
 | `noaa_wind.nc` | [coastalscience.noaa.gov/.../pmn](https://coastalscience.noaa.gov/monitoring-and-assessments/pmn/) (NOAA reference embedded in the file) |
 | Baynes Sound met station (air temperature) | [dap.oceannetworks.ca/erddap/tabledap/scalar_1203278](https://dap.oceannetworks.ca/erddap/tabledap/scalar_1203278.html) (Ocean Networks Canada ERDDAP; `scripts/air_temperature_benchmark.py` downloads this one directly) |
 
@@ -493,8 +493,8 @@ and [NOAA's ERDDAP](https://www.ncei.noaa.gov/erddap/index.html).
 
 ERDDAP records the request it served in each file's `history` global
 attribute, so the manifest preserves not just what the data is but how it
-was asked for. These are the exact queries behind the six files — same
-variable selection, same 2021-05-04 to 2021-06-15 window:
+was asked for. These are the exact queries behind the six files, with the same
+variable selection and the same 2021-05-04 to 2021-06-15 window:
 
 ```bash
 W='time%3E=2021-05-04T22%3A30%3A00.000Z&time%3C=2021-06-15T17%3A30%3A00.000Z'
@@ -533,8 +533,8 @@ two files fed into is committed, so the project rebuilds without them.
 
 ### Running the full pipeline from the committed silver layer
 
-`data/silver/` holds all 10,794,094 harmonized rows — every one of the
-five canonical variables, not just the forecasting target:
+`data/silver/` holds all 10,794,094 harmonized rows, every one of the
+five canonical variables rather than just the forecasting target:
 
 | Variable | Rows |
 |---|---|
@@ -545,7 +545,8 @@ five canonical variables, not just the forecasting target:
 | `Pressure_db` | 75 |
 
 It is stored as zstd-compressed parquet (93 MB, down from 179 MB as
-Spark's default snappy — identical rows, 46% smaller). **There is nothing
+Spark's default snappy, with identical rows and 46% less on disk).
+**There is nothing
 to unzip.** The compression is internal to the parquet format and both
 Spark and pyarrow read the codec out of the file footer, so a clone runs
 the pipeline directly:
@@ -559,7 +560,7 @@ make benchmark
 ```
 
 `make harmonize` is the one step a clone cannot run, since it reads
-`data/bronze/` and bronze is not tracked — its `observations.parquet` is a
+`data/bronze/` and bronze is not tracked: its `observations.parquet` is a
 single 136 MB file, past GitHub's 100 MB per-file ceiling. Rebuilding
 bronze needs the raw NetCDF, which is where the two withdrawn NOAA
 datasets bite. Everything downstream of harmonization runs from the
@@ -569,7 +570,7 @@ committed silver layer.
 temperature, so `make features` regenerates it in one step and committing
 both would duplicate 95 MB. `data/manifests/` is tracked despite being
 18.7 KB, because it is the one artifact that cannot be regenerated from
-anything in the repo — `extract_manifest` builds it from the raw `.nc`
+anything in the repo: `extract_manifest` builds it from the raw `.nc`
 files, and `load_docs()` builds the RAG corpus from it.
 
 Expect a fresh download of the four surviving files to produce a
