@@ -113,7 +113,7 @@ jobs:
           grep -qE '[0-9]+ passed' pytest.log || { echo 'no passed count in output'; exit 1; }
           n=$(grep -oE '[0-9]+ passed' pytest.log | tail -1 | cut -d' ' -f1)
           echo "tests passed: $n"
-          [ "$n" -ge 39 ] || { echo "expected at least 39, got $n"; exit 1; }
+          [ "$n" -ge 56 ] || { echo "expected at least 56, got $n"; exit 1; }
         shell: bash
 
       # Mirrored into the run's Summary page so a failure is readable in the

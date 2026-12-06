@@ -1,7 +1,23 @@
 from app.core.settings import settings
 from app.retrieval.chunker import chunk_text
-from app.retrieval.vector_store_faiss import FaissStore
-from app.retrieval.vector_store_qdrant import QdrantStore
+
+
+def store_class():
+    """Resolve the configured backend, importing only the one in use.
+
+    Imported here rather than at module scope so this module loads with just
+    one backend installed. Both were imported up front, which meant faiss had
+    to be present to run a qdrant deployment and vice versa, and an
+    environment missing either could not import the indexer at all.
+    """
+    if settings.vector_backend == "qdrant":
+        from app.retrieval.vector_store_qdrant import QdrantStore
+
+        return QdrantStore
+
+    from app.retrieval.vector_store_faiss import FaissStore
+
+    return FaissStore
 
 
 def build_index(docs, model_name):
@@ -14,11 +30,6 @@ def build_index(docs, model_name):
             meta.append({**doc, "chunk_id": f'{doc["doc_id"]}:{i}', "text": chunk})
 
     embeddings = Embedder(model_name).encode(texts)
-    # Build the backend first, then populate it, so the two stores are not
-    # bound to the same name. Rebinding made the second assignment look like a
-    # type error, since the name had already been inferred as QdrantStore.
-    store_cls = QdrantStore if settings.vector_backend == "qdrant" else FaissStore
-
-    store = store_cls(dim=embeddings.shape[1])
+    store = store_class()(dim=embeddings.shape[1])
     store.add(embeddings, meta)
     return store
