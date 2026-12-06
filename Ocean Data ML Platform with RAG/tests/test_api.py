@@ -9,14 +9,9 @@ from app.main import app
 
 @pytest.fixture(scope="module")
 def client():
-    """Built without entering the context manager on purpose.
-
-    Doing so would run the lifespan, which calls ensure_rag_ready() and pulls
-    in sentence-transformers, torch and faiss. None of the routes exercised
-    here need the RAG runtime, and loading an embedding model would turn a
-    millisecond test into a slow one that fails whenever a native wheel is
-    mismatched. The RAG path has its own tests.
-    """
+    # Not entered as a context manager on purpose: that runs the lifespan,
+    # which builds the vector index and loads an embedding model. None of the
+    # routes below need it.
     return TestClient(app)
 
 
@@ -29,8 +24,8 @@ def test_health_reports_ok(client):
 
 
 def test_every_router_is_mounted(client):
-    """app.main wires eight routers. If one is dropped the service still
-    starts and /health still passes, so assert the surface explicitly."""
+    # Dropping a router still leaves the service starting and /health green,
+    # so the surface is asserted explicitly.
     paths = client.get("/openapi.json").json()["paths"]
     for expected in (
         "/health",
@@ -46,9 +41,6 @@ def test_every_router_is_mounted(client):
 
 
 def test_provenance_reports_missing_silver(tmp_path: Path, monkeypatch):
-    """The route reads data/silver relative to the working directory, so a
-    clone that has not run the pipeline gets a message rather than a stack
-    trace."""
     monkeypatch.chdir(tmp_path)
     body = TestClient(app).get("/provenance/sea_water_temperature").json()
 
@@ -57,8 +49,6 @@ def test_provenance_reports_missing_silver(tmp_path: Path, monkeypatch):
 
 
 def test_provenance_filters_by_canonical_variable(tmp_path: Path, monkeypatch):
-    """A prediction has to be traceable to the source file it came from, and
-    only rows for the requested variable may be returned."""
     silver = tmp_path / "data" / "silver"
     silver.mkdir(parents=True)
     pd.DataFrame(

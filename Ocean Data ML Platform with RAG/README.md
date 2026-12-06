@@ -465,7 +465,7 @@ Java runtime (for Spark).
 ```bash
 docker compose up -d qdrant       # vector store
 ollama run llama3                 # local LLM for /ask
-python -m scripts.run_full_pipeline
+python -m scripts.run_full_pipeline  # add --from-raw if you have the NetCDF
 uvicorn app.main:app              # http://127.0.0.1:8000/docs
 streamlit run streamlit_app.py    # http://localhost:8501, separate terminal
 ```
@@ -484,7 +484,18 @@ docker compose up -d              # qdrant + the FastAPI service, http://localho
 API endpoints: `/health`, `/predict`, `/metrics`, `/search`, `/ask`,
 `/provenance/{variable}`, `/eval/retrieval`.
 
-Tests: `python -m pytest -q`.
+Tests: `python -m pytest -q`. Lint and types: `make lint`, `make typecheck`,
+or `make check` for both plus the suite. `pre-commit install` pins the same
+ruff and mypy versions CI uses, so a local pass means a green run.
+
+Data contracts: `make validate` checks each layer against the schema and
+range contracts in `app/validation/contracts.py` and writes
+`artifacts/reports/data_contracts.json`. It runs first in `make all` and
+exits non-zero on a breach, so a bad layer stops the pipeline instead of
+surfacing later as a slightly worse RMSE. The checks are aimed at failures
+that would otherwise pass silently: a temperature column still in Kelvin, a
+canonical variable the harmonizer was never taught, coordinates off the
+globe, a missing provenance stamp.
 
 Horizon/context experiment (needs `data/silver/` populated, from
 `run_full_pipeline` or `spark_harmonize` alone): `python -m scripts.horizon_experiment`.
@@ -493,9 +504,12 @@ Air temperature benchmark (downloads its own CSV from ONC's ERDDAP server
 on first run, see the script for the source URL):
 `python -m scripts.air_temperature_benchmark`.
 
-To rebuild from scratch, delete `data/bronze/`, `data/silver/`,
-`data/gold/`, `data/manifests/`, `data/index/`, `artifacts/`, then rerun
-`python -m scripts.run_full_pipeline`.
+`run_full_pipeline` starts after harmonization, from the committed Silver
+layer, so a clone can run it unchanged. Pass `--from-raw` to include manifest
+extraction and harmonization, which need the raw NetCDF files.
+
+To rebuild the regenerable layers, `make clean` (which leaves the tracked
+`data/silver/` and `data/manifests/` alone) then rerun the pipeline.
 
 ---
 

@@ -1,11 +1,8 @@
-from pathlib import Path
-
-import joblib
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.core.settings import settings
+from app.ml.model_registry import load_model_package
 
 router = APIRouter(tags=["prediction"])
 
@@ -19,13 +16,10 @@ class PredictRequest(BaseModel):
 
 
 def _load_model_package():
-    tuned_path = settings.artifacts_dir / "models" / "temperature_forecaster_tuned.joblib"
-    baseline_path = Path(settings.model_path)
-    model_path = tuned_path if tuned_path.exists() else baseline_path
-    if not model_path.exists():
+    package = load_model_package()
+    if package is None:
         raise HTTPException(status_code=404, detail="Model file not found. Run training first.")
 
-    package = joblib.load(model_path)
     if not isinstance(package, dict) or "model" not in package:
         raise HTTPException(status_code=500, detail="Invalid model package format.")
 

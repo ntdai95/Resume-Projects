@@ -1,9 +1,9 @@
 import json
 
-import joblib
 from fastapi import APIRouter
 
 from app.core.settings import settings
+from app.ml.model_registry import load_model_package
 
 router = APIRouter()
 
@@ -18,7 +18,10 @@ def metrics():
 
     tuned_path = settings.artifacts_dir / "models" / "temperature_forecaster_tuned.joblib"
     if tuned_path.exists():
-        tuned_metrics = joblib.load(tuned_path).get("metrics", {})
+        # Through the registry so the cached package is reused. This endpoint
+        # only wants the metrics dict, and it was deserializing 9.3 MB of
+        # XGBoost booster on every call to read it.
+        tuned_metrics = (load_model_package(tuned_path) or {}).get("metrics", {})
 
     if settings.rag_eval_report_path.exists():
         rag_metrics = json.loads(settings.rag_eval_report_path.read_text())

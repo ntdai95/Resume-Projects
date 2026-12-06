@@ -10,12 +10,14 @@ from app.api.routes_metrics import router as metrics_router
 from app.api.routes_predict import router as predict_router
 from app.api.routes_provenance import router as provenance_router
 from app.api.routes_search import router as search_router
+from app.core.logging import configure_logging
 from app.core.settings import settings
 from app.rag.runtime import ensure_rag_ready
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    configure_logging()
     settings.ensure_dirs()
     app.state.retriever = None
     app.state.answerer = None

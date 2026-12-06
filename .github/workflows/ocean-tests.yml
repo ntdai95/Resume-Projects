@@ -59,6 +59,13 @@ jobs:
       - name: Type check
         run: mypy app
 
+      # Runs the contracts against the committed Silver layer, which ships in
+      # the repo, so this gate needs no raw data and no Spark.
+      - name: Validate data contracts
+        run: |
+          pip install -r requirements.txt
+          python -m scripts.validate_data
+
   pytest:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -103,7 +110,7 @@ jobs:
           grep -qE '[0-9]+ passed' pytest.log || { echo 'no passed count in output'; exit 1; }
           n=$(grep -oE '[0-9]+ passed' pytest.log | tail -1 | cut -d' ' -f1)
           echo "tests passed: $n"
-          [ "$n" -ge 26 ] || { echo "expected at least 26, got $n"; exit 1; }
+          [ "$n" -ge 39 ] || { echo "expected at least 39, got $n"; exit 1; }
         shell: bash
 
       # Mirrored into the run's Summary page so a failure is readable in the

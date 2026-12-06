@@ -1,10 +1,15 @@
-.PHONY: manifest harmonize ingest features train evaluate hyperparameters index benchmark compare significance sample clean clean-tracked setup services all all-from-raw api demo test lint typecheck check
+.PHONY: manifest harmonize ingest validate features train evaluate hyperparameters index benchmark compare significance sample clean clean-tracked setup services all all-from-raw api demo test lint typecheck check
 
 manifest:
 	python -m scripts.extract_manifest
 
 harmonize:
 	python -m scripts.spark_harmonize
+
+# Schema and range contracts at each layer boundary. Writes
+# artifacts/reports/data_contracts.json and exits non-zero on a breach.
+validate:
+	python -m scripts.validate_data
 
 features:
 	python -m scripts.spark_build_features
@@ -59,7 +64,7 @@ services:
 
 # What a fresh clone can run. data/silver/ is tracked, so everything from
 # feature building onward works without the raw NetCDF.
-all: features train evaluate hyperparameters index benchmark
+all: validate features train evaluate hyperparameters index benchmark
 
 # The two steps a clone cannot run: extract_manifest reads the raw .nc files
 # (two of the six are withdrawn upstream) and spark_harmonize reads

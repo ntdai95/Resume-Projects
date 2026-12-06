@@ -3,7 +3,10 @@ from pathlib import Path
 
 import jsonlines
 
+from app.core.logging import get_logger
 from app.core.settings import settings
+
+log = get_logger(__name__)
 
 USEFUL_ATTRS = ["device_name", "time_coverage_start", "time_coverage_end", "DOI"]
 
@@ -92,6 +95,14 @@ def ensure_rag_ready(app):
 
     docs = load_docs()
     if not docs:
+        # The service still starts with retrieval disabled. Without this line
+        # /search and /ask fail later with no record anywhere of why the
+        # retriever was never built.
+        log.warning(
+            "No documents found via %s, retrieval disabled. Run `make manifest`, "
+            "or `DATA_DIR=data/sample make sample` to use the committed slice.",
+            settings.manifest_path,
+        )
         app.state.retriever = None
         app.state.answerer = None
         return
@@ -104,3 +115,9 @@ def ensure_rag_ready(app):
     store = build_index(docs, settings.embedding_model)
     app.state.retriever = Retriever(store, settings.embedding_model)
     app.state.answerer = RAGAnswerer(app.state.retriever, LLMClient())
+    log.info(
+        "Indexed %d documents with %s into the %s backend",
+        len(docs),
+        settings.embedding_model,
+        settings.vector_backend,
+    )
