@@ -62,6 +62,18 @@ jobs:
           python -m pytest tests/ -rA --tb=short -p no:cacheprovider 2>&1 | tee pytest.log
         shell: bash
 
+      # pytest exits 5 when it collects nothing, so a green run already means
+      # tests ran. This asserts the count anyway: a conftest or path change that
+      # quietly drops most of the suite would still exit 0, and a badge that
+      # goes green on two tests is worse than no badge.
+      - name: Assert the whole suite ran
+        run: |
+          grep -qE '[0-9]+ passed' pytest.log || { echo 'no passed count in output'; exit 1; }
+          n=$(grep -oE '[0-9]+ passed' pytest.log | tail -1 | cut -d' ' -f1)
+          echo "tests passed: $n"
+          [ "$n" -ge 7 ] || { echo "expected at least 7, got $n"; exit 1; }
+        shell: bash
+
       # Mirrored into the run's Summary page so a failure is readable in the
       # browser without opening the step log. Note this does NOT surface through
       # the REST check-runs output field, only in the Actions UI.
