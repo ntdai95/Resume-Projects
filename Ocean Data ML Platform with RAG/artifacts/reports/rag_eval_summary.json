@@ -1,8 +1,13 @@
 {
   "num_queries": 10,
+  "num_graded_queries": 10,
   "top_k": 2,
   "metrics": {
     "hit_at_k": 0.9,
-    "term_recall": 0.85
+    "term_recall": 0.85,
+    "doc_hit_at_k": 0.8,
+    "recall_at_k": 0.8,
+    "mrr": 0.7,
+    "ndcg_at_k": 0.7261859507142916
   }
 }

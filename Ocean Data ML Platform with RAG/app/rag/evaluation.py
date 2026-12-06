@@ -123,6 +123,24 @@ def _doc_keys(row):
     return keys
 
 
+def _readable_key(keys):
+    """The most human-legible identifier for a document.
+
+    A manifest document carries two keys: a 64-char sha256 doc_id and the
+    source file's basename. Reporting the sha256 makes the per-query rows
+    unreadable, so prefer a filename, then any non-hex key, then whatever is
+    left.
+    """
+    if not keys:
+        return ""
+    named = [k for k in keys if "." in k]
+    if named:
+        return sorted(named)[0]
+    non_hex = [k for k in keys
+               if not re.fullmatch(r"[0-9a-f]{32,}", k or "")]
+    return sorted(non_hex or keys)[0]
+
+
 def _ranked_doc_keys(results):
     """Retrieved rows collapsed to an ordered list of distinct documents.
 
@@ -198,7 +216,7 @@ def evaluate_retriever(retriever, examples=None, top_k=None):
                 returned_doc_ids=returned_doc_ids,
                 returned_dataset_ids=returned_dataset_ids,
                 relevant_docs=sorted(relevant),
-                retrieved_doc_keys=[sorted(k)[0] if k else "" for k in ranked],
+                retrieved_doc_keys=[_readable_key(k) for k in ranked],
                 doc_hit_at_k=doc_hit,
                 recall_at_k=doc_recall,
                 reciprocal_rank=rr,
