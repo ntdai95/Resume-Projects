@@ -27,6 +27,38 @@ env:
   SPARK_LOCAL_IP: 127.0.0.1
 
 jobs:
+  # Separate from pytest on purpose: no Java, no Spark, no model downloads, so
+  # it finishes in about a minute and reports a lint or typing regression long
+  # before the Spark suite has finished booting.
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: "Ocean Data ML Platform with RAG/requirements.txt"
+
+      - name: Install linters
+        run: pip install ruff==0.8.4 mypy==1.14.0 types-PyYAML types-requests
+
+      - name: Lint
+        run: |
+          ruff check app scripts tests
+          ruff format --check app scripts tests
+
+      # mypy runs with follow_imports=skip (see pyproject.toml) so it does not
+      # walk into pyspark, mlflow or sentence-transformers. That keeps a cold
+      # run near 30s rather than the 15+ minutes a full walk costs, which is
+      # the difference between a usable gate and one nobody waits for.
+      - name: Type check
+        run: mypy app
+
   pytest:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -71,7 +103,7 @@ jobs:
           grep -qE '[0-9]+ passed' pytest.log || { echo 'no passed count in output'; exit 1; }
           n=$(grep -oE '[0-9]+ passed' pytest.log | tail -1 | cut -d' ' -f1)
           echo "tests passed: $n"
-          [ "$n" -ge 7 ] || { echo "expected at least 7, got $n"; exit 1; }
+          [ "$n" -ge 26 ] || { echo "expected at least 26, got $n"; exit 1; }
         shell: bash
 
       # Mirrored into the run's Summary page so a failure is readable in the

@@ -16,6 +16,7 @@ pair (recall_at_k, mrr, ndcg_at_k) is scored against ground-truth document ids.
 Where the two families rank the models differently, the lexical one is the
 weaker evidence.
 """
+
 import argparse
 import json
 from pathlib import Path
@@ -57,19 +58,28 @@ def main():
             store = build_index(docs, name)
             retriever = Retriever(store, name)
             summary = evaluate_retriever(retriever, examples=examples, top_k=top_k)
-            results.append({"model": name, "metrics": summary["metrics"],
-                            "num_queries": summary["num_queries"],
-                            "num_graded_queries": summary["num_graded_queries"]})
+            results.append(
+                {
+                    "model": name,
+                    "metrics": summary["metrics"],
+                    "num_queries": summary["num_queries"],
+                    "num_graded_queries": summary["num_graded_queries"],
+                }
+            )
             print("  scored %s" % name)
-        except Exception as exc:                       # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
             # A model that cannot be downloaded or loaded is recorded rather
             # than allowed to abort the sweep, so one bad name does not cost
             # every other model's run.
             results.append({"model": name, "error": "%s: %s" % (type(exc).__name__, exc)})
             print("  FAILED %s -> %s" % (name, type(exc).__name__))
 
-    payload = {"top_k": top_k, "corpus_docs": len(docs),
-               "eval_queries": len(examples), "results": results}
+    payload = {
+        "top_k": top_k,
+        "corpus_docs": len(docs),
+        "eval_queries": len(examples),
+        "results": results,
+    }
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -81,8 +91,9 @@ def main():
         if "error" in r:
             print("%-*s  %s" % (width, r["model"], r["error"][:60]))
             continue
-        cells = "  ".join("%-11s" % ("%.4f" % r["metrics"][c] if c in r["metrics"] else "-")
-                          for c in COLUMNS)
+        cells = "  ".join(
+            "%-11s" % ("%.4f" % r["metrics"][c] if c in r["metrics"] else "-") for c in COLUMNS
+        )
         print("%-*s  %s" % (width, r["model"], cells))
     print()
     print("wrote %s" % out)

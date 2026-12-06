@@ -1,9 +1,11 @@
 import json
+
 import matplotlib.pyplot as plt
 import pandas as pd
 import requests
-from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
+from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 from xgboost import XGBRegressor
+
 from app.core.settings import settings
 
 ERDDAP_URL = (
@@ -22,9 +24,16 @@ def ensure_raw_csv():
     response.raise_for_status()
     RAW_CSV_PATH.write_bytes(response.content)
 
+
 XGB_PARAMS = dict(
-    n_estimators=300, max_depth=6, learning_rate=0.05, subsample=0.9,
-    colsample_bytree=0.9, random_state=42, objective="reg:squarederror", n_jobs=-1,
+    n_estimators=300,
+    max_depth=6,
+    learning_rate=0.05,
+    subsample=0.9,
+    colsample_bytree=0.9,
+    random_state=42,
+    objective="reg:squarederror",
+    n_jobs=-1,
 )
 
 UNIVARIATE_FEATURES = ["lag_1", "lag_3", "lag_6", "trend", "hour", "dayofyear"]
@@ -86,13 +95,15 @@ def main():
     results = []
     for horizon in HORIZONS_MINUTES:
         persist_metrics, uni_metrics, ctx_metrics, n_test = run_horizon(df, horizon)
-        results.append({
-            "horizon_minutes": horizon,
-            "test_rows": n_test,
-            "persistence": persist_metrics,
-            "xgboost_univariate": uni_metrics,
-            "xgboost_with_context": ctx_metrics,
-        })
+        results.append(
+            {
+                "horizon_minutes": horizon,
+                "test_rows": n_test,
+                "persistence": persist_metrics,
+                "xgboost_univariate": uni_metrics,
+                "xgboost_with_context": ctx_metrics,
+            }
+        )
         print(
             f"horizon={horizon}min  "
             f"persistence_rmse={persist_metrics['rmse']:.4f}  "
@@ -104,9 +115,21 @@ def main():
 
     horizons = [r["horizon_minutes"] for r in results]
     plt.figure()
-    plt.plot(horizons, [r["persistence"]["rmse"] for r in results], marker="o", label="Naive persistence")
-    plt.plot(horizons, [r["xgboost_univariate"]["rmse"] for r in results], marker="o", label="XGBoost (air temp only)")
-    plt.plot(horizons, [r["xgboost_with_context"]["rmse"] for r in results], marker="o", label="XGBoost (+ pressure, wind)")
+    plt.plot(
+        horizons, [r["persistence"]["rmse"] for r in results], marker="o", label="Naive persistence"
+    )
+    plt.plot(
+        horizons,
+        [r["xgboost_univariate"]["rmse"] for r in results],
+        marker="o",
+        label="XGBoost (air temp only)",
+    )
+    plt.plot(
+        horizons,
+        [r["xgboost_with_context"]["rmse"] for r in results],
+        marker="o",
+        label="XGBoost (+ pressure, wind)",
+    )
     plt.xscale("log")
     plt.xlabel("Forecast horizon (minutes, log scale)")
     plt.ylabel("RMSE (degC)")

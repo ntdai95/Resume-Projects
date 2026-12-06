@@ -1,17 +1,19 @@
 import json
 from pathlib import Path
+
 import joblib
 import mlflow
 import optuna
 import pandas as pd
 import yaml
-from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
+from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 from xgboost import XGBRegressor
+
 from app.core.settings import settings
 
 
 def load_config(config_path="configs/model_config.yaml"):
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -27,8 +29,22 @@ def prepare_data(parquet_path, config_path="configs/model_config.yaml"):
         df = df.sort_values(sort_cols).reset_index(drop=True)
 
     target = cfg["forecasting"]["target_variable"]
-    drop_cols = [target, "source_variable", "canonical_variable", "units", "normalized_unit", "source_file", "dataset_id",
-                 "provenance_transform", "time_ts", "time", "value", "row", "latitude", "longitude"]
+    drop_cols = [
+        target,
+        "source_variable",
+        "canonical_variable",
+        "units",
+        "normalized_unit",
+        "source_file",
+        "dataset_id",
+        "provenance_transform",
+        "time_ts",
+        "time",
+        "value",
+        "row",
+        "latitude",
+        "longitude",
+    ]
 
     feature_cols = [c for c in df.columns if c not in drop_cols]
     X = df[feature_cols]
@@ -71,20 +87,40 @@ def main():
     with mlflow.start_run(run_name="xgboost_hyperparameter_search"):
         mlflow.log_param("split_strategy", "chronological_holdout")
         study = optuna.create_study(direction="minimize")
-        study.optimize(lambda trial: objective(trial, X_train, X_test, y_train, y_test), n_trials=25)
+        study.optimize(
+            lambda trial: objective(trial, X_train, X_test, y_train, y_test), n_trials=25
+        )
 
-        best_params = study.best_params | {"random_state": 42, "objective": "reg:squarederror", "n_jobs": -1}
+        best_params = study.best_params | {
+            "random_state": 42,
+            "objective": "reg:squarederror",
+            "n_jobs": -1,
+        }
         best_model = XGBRegressor(**best_params)
         best_model.fit(X_train, y_train)
         preds = best_model.predict(X_test)
-        metrics = {"mae": float(mean_absolute_error(y_test, preds)), "rmse": float(root_mean_squared_error(y_test, preds)),
-                   "r2": float(r2_score(y_test, preds))}
+        metrics = {
+            "mae": float(mean_absolute_error(y_test, preds)),
+            "rmse": float(root_mean_squared_error(y_test, preds)),
+            "r2": float(r2_score(y_test, preds)),
+        }
 
-        model_package = {"model": best_model, "feature_cols": feature_cols, "best_params": best_params, "metrics": metrics}
+        model_package = {
+            "model": best_model,
+            "feature_cols": feature_cols,
+            "best_params": best_params,
+            "metrics": metrics,
+        }
         Path(model_out).parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(model_package, model_out)
-        payload = {"best_params": best_params, "metrics": metrics, "best_value": study.best_value, "n_trials": len(study.trials),
-                   "model_path": str(model_out), "split_strategy": "chronological_holdout"}
+        payload = {
+            "best_params": best_params,
+            "metrics": metrics,
+            "best_value": study.best_value,
+            "n_trials": len(study.trials),
+            "model_path": str(model_out),
+            "split_strategy": "chronological_holdout",
+        }
 
         report_out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         mlflow.log_params(best_params)

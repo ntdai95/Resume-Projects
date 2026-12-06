@@ -1,4 +1,5 @@
 import json
+
 from app.core.settings import settings
 from app.rag.evaluation import evaluate_retriever, save_retrieval_eval
 from app.rag.runtime import load_docs
@@ -16,15 +17,17 @@ def main():
     retriever = Retriever(store, settings.embedding_model)
     summary = evaluate_retriever(retriever, top_k=settings.rag_eval_top_k)
     artifacts = save_retrieval_eval(summary)
-    print(json.dumps(
-        {
-            "message": "Retrieval benchmark completed",
-            "metrics": summary["metrics"],
-            "num_queries": summary["num_queries"],
-            "artifacts": artifacts,
-        },
-        indent=2,
-    ))
+    print(
+        json.dumps(
+            {
+                "message": "Retrieval benchmark completed",
+                "metrics": summary["metrics"],
+                "num_queries": summary["num_queries"],
+                "artifacts": artifacts,
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

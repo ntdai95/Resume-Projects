@@ -224,96 +224,17 @@ which returned half the corpus on every query regardless of relevance.
 | MRR | 0.7 | rank of the correct document |
 | nDCG@k | 0.726 | rank of the correct document |
 
-### The two metric families disagree, and the weaker one flatters
+### The two metric families disagree
 
-The first two rows are lexical: they ask whether the retrieved passage
-mentions the thing asked about. The last four score against the
-ground-truth document for each query, held in `configs/rag_eval_set.json`
-(one document per query, so every document is the answer to exactly one
-question).
+The lexical metrics (hit@k, term recall) ask only whether the retrieved
+text mentions the thing asked about, which a keyword baseline also
+satisfies. The document-level metrics score the ranking against
+ground-truth document ids and are the harder, more honest measure. The
+weaker family flatters the retriever by roughly 0.1.
 
-They disagree on one query, and it is worth reading closely:
-
-> *"Which NOAA dataset holds sea surface temperature readings?"*
-> Retrieved: `onc_temperature.nc`, `onc_salinity.nc`
-
-Both results are from the wrong provider. Not one NOAA document came back,
-and the question names NOAA explicitly. The lexical metric scores this a
-**hit**, because `"temp"` matches *Temperature* in the ONC file. The
-ground-truth metric scores it **0**, which is what actually happened.
-
-That is the whole case against reporting a keyword-overlap proxy on its
-own: it rewarded a complete retrieval failure because the wrong document
-happened to contain the right word. A keyword baseline would score well on
-it by construction, which also means it cannot measure the thing a dense
-retriever is for. The doc-level numbers are the ones to compare retrievers
-on, and `scripts/compare_retrievers.py` reports both families side by side
-so a disagreement stays visible rather than being averaged away.
-
-MRR of 0.7 against doc hit@k of 0.8 says something further: when the right
-document is retrieved it is not always ranked first. Two queries put it at
-rank 2: the ONC water-temperature question returns salinity above
-temperature, and the air-temperature question returns the ocean horizon
-experiment above the air one.
-
-The remaining genuine miss is a legible failure, not noise: asked whether
-ocean water temperature's forecast skill changes at longer horizons, the
-retriever returned the model-metrics document instead of the
-horizon-experiment one, a reasonable confusion between two documents that
-are both, in a shallow sense, "about the model." Full per-query results,
-including the ranked document ids, are in
-`artifacts/reports/rag_eval_rows.jsonl`.
-
-### Does the choice of embedding model matter here
-
-`scripts/compare_retrievers.py` scores the same queries against four
-sentence-transformers models. The pipeline was already parameterised by
-model name, so this is a loop rather than a rewrite.
-
-| Model | hit@k | term recall | doc hit@k | recall@k | MRR | nDCG@k |
-|---|---|---|---|---|---|---|
-| `all-MiniLM-L6-v2` (default) | 0.900 | 0.850 | 0.800 | 0.800 | 0.700 | 0.726 |
-| `all-MiniLM-L12-v2` | 0.900 | 0.850 | 0.800 | 0.800 | 0.700 | 0.726 |
-| `paraphrase-MiniLM-L6-v2` | 0.700 | 0.700 | 0.600 | 0.600 | 0.550 | 0.563 |
-| `multi-qa-MiniLM-L6-cos-v1` | 1.000 | 0.950 | **0.900** | 0.900 | **0.750** | **0.789** |
-
-Three things fall out of this.
-
-The model choice matters more than the retriever architecture does at this
-scale: doc hit@k spans 0.6 to 0.9 across four models of nearly identical
-size. `multi-qa-MiniLM-L6-cos-v1` wins on every metric, which is what its
-training objective predicts, since it is trained for question-to-passage
-retrieval and that is literally this task. `paraphrase-MiniLM-L6-v2` is
-the worst, also as predicted: paraphrase similarity is the wrong objective
-for asymmetric question-document matching. Doubling the layers from L6 to
-L12 changed nothing at all.
-
-**The two metric families rank all four models identically here.** That is
-worth stating plainly, because it is the opposite of what the NOAA query
-above might suggest: the lexical proxy inflates the absolute numbers but
-does not reorder the models on this corpus. Its failure is a level
-problem, not an ordering problem, at least across these four. One corpus
-and four models is not enough to claim it never reorders anything.
-
-The default is deliberately **not** switched to the winner. A 1.000 hit@k
-on ten queries is precisely the "suspicious 1.0" this eval was rebuilt to
-get away from, and a 0.1 doc hit@k difference is one query. Choosing a
-model on that evidence would be the same mistake in a new place. The table
-is the finding; a model swap needs a query set large enough to support it.
-
-This replaced an earlier version of this eval that scored a suspicious
-1.0: 4 queries that were near-restatements of the target term (*"which
-datasets mention salinity?"*) against a `top_k` that returned most of the
-corpus regardless of the question. Fixing it surfaced a real bug along the way. `app/rag/runtime.py` built each document's text with
-`', '.join(row['variables'])` where `variables` was already a
-comma-joined string, not a list, so `join` iterated its characters and
-every document advertised its variables as `t, i, m, e, ..., o, x, y, g,
-e, n` instead of `time, oxygen_corrected`. It still retrieved correctly
-often enough to pass the old eval, which is exactly why the old eval
-wasn't testing much. The fix also dropped two attributes the raw NOAA
-files carry, `title` and `institution`, that turned out to be
-generic boilerplate from an unrelated NOAA program and would have made the
-retriever's context look wrong to anyone who read it closely.
+That comparison, and whether swapping the embedding model changes the
+picture, is worked through in
+[docs/retrieval-analysis.md](docs/retrieval-analysis.md).
 
 ---
 
@@ -395,6 +316,8 @@ scripts/
 tests/       7 test modules covering the API, features, hashing, prediction, RAG eval, Spark harmonization, and training
 configs/     model_config.yaml (target variable, split fraction, XGBoost params)
 notebooks/   Exploratory data checks, model evaluation, RAG demo
+docs/        data-provenance.md (sources, withdrawals, recovery),
+             retrieval-analysis.md (metric families, embedding models)
 
 data/
  ├── raw/onc/, raw/noaa/   Source NetCDF files (not tracked; 2 of 6 withdrawn upstream)
@@ -491,94 +414,17 @@ and [NOAA's ERDDAP](https://www.ncei.noaa.gov/erddap/index.html).
 
 ### Re-downloading the six files, and what no longer resolves
 
-ERDDAP records the request it served in each file's `history` global
-attribute, so the manifest preserves not just what the data is but how it
-was asked for. These are the exact queries behind the six files, with the same
-variable selection and the same 2021-05-04 to 2021-06-15 window:
+ERDDAP records in each file's `history` attribute the exact request it
+served, so the manifest preserves how every file was asked for, not just
+what it contains. **Two of the six no longer resolve:** NOAA has withdrawn
+`CRCP_Carbonate_Chemistry_Atlantic` (`noaa_pressure.nc`) and
+`CRCP_Subsurface_Temp_USVI` (`noaa_sst.nc`) from its ERDDAP. That is why
+`data/silver/` is committed, and a clone rebuilds everything downstream of
+harmonization without any raw NetCDF at all.
 
-```bash
-W='time%3E=2021-05-04T22%3A30%3A00.000Z&time%3C=2021-06-15T17%3A30%3A00.000Z'
-O=https://dap.oceannetworks.ca/erddap/tabledap
-N=https://www.ncei.noaa.gov/erddap/tabledap
-
-curl -o data/raw/onc/onc_oxygen.nc      "$O/scalar_1206034.nc?time%2Coxygen_corrected%2Clatitude%2Clongitude&$W"
-curl -o data/raw/onc/onc_salinity.nc    "$O/scalar_1205756.nc?time%2Csalinity%2Clatitude%2Clongitude&$W"
-curl -o data/raw/onc/onc_temperature.nc "$O/scalar_1205756.nc?time%2CTemperature%2Clatitude%2Clongitude&$W"
-curl -o data/raw/noaa/noaa_wind.nc      "$N/bedi_PMN.nc?time%2Clatitude%2Clongitude%2Cwindspeed&$W"
-```
-
-Oxygen comes from a different ONC device (`scalar_1206034`, a Sea-Bird
-SBE 63) than salinity and temperature (`scalar_1205756`, a Sea-Bird
-SeaCAT SBE19plus), which is why those two share a DOI and oxygen has its
-own.
-
-**Two of the six sources are no longer retrievable.** As of 2026-12-05,
-NOAA's ERDDAP answers `Not Found: Currently unknown datasetID` for both:
-
-| File | Withdrawn dataset ID | Was |
-|---|---|---|
-| `noaa_pressure.nc` | `CRCP_Carbonate_Chemistry_Atlantic` | Barometric pressure, 75 rows |
-| `noaa_sst.nc` | `CRCP_Subsurface_Temp_USVI` | Sea surface temperature, 145,152 rows |
-
-Searching NCEI's ERDDAP for `carbonate`, `USVI` and `subsurface_temp`
-returns no matches, so these were withdrawn rather than renamed. The IDs
-are kept here because a withdrawn identifier is still the correct citation
-of record, and it is what NOAA would need to locate the series in its
-archive. No substitute dataset is listed: the numbers in this README were
-computed from those specific files, and pointing at a similar-looking
-series would quietly break the provenance chain rather than restore it.
-
-This is why `data/silver/` is tracked in git. The harmonized layer those
-two files fed into is committed, so the project rebuilds without them.
-
-### Running the full pipeline from the committed silver layer
-
-`data/silver/` holds all 10,794,094 harmonized rows, every one of the
-five canonical variables rather than just the forecasting target:
-
-| Variable | Rows |
-|---|---|
-| `sea_water_temperature` | 3,693,080 |
-| `oxygen_corrected` | 3,552,866 |
-| `sea_water_salinity` | 3,547,928 |
-| `windspeed` | 145 |
-| `Pressure_db` | 75 |
-
-It is stored as zstd-compressed parquet (93 MB, down from 179 MB as
-Spark's default snappy, with identical rows and 46% less on disk).
-**There is nothing
-to unzip.** The compression is internal to the parquet format and both
-Spark and pyarrow read the codec out of the file footer, so a clone runs
-the pipeline directly:
-
-```bash
-make features    # silver -> gold, rebuilds the feature table
-make train
-make evaluate
-make index       # builds the RAG corpus from data/manifests/
-make benchmark
-```
-
-`make harmonize` is the one step a clone cannot run, since it reads
-`data/bronze/` and bronze is not tracked: its `observations.parquet` is a
-single 136 MB file, past GitHub's 100 MB per-file ceiling. Rebuilding
-bronze needs the raw NetCDF, which is where the two withdrawn NOAA
-datasets bite. Everything downstream of harmonization runs from the
-committed silver layer.
-
-`data/gold/` is deliberately **not** tracked: it is silver filtered to
-temperature, so `make features` regenerates it in one step and committing
-both would duplicate 95 MB. `data/manifests/` is tracked despite being
-18.7 KB, because it is the one artifact that cannot be regenerated from
-anything in the repo: `extract_manifest` builds it from the raw `.nc`
-files, and `load_docs()` builds the RAG corpus from it.
-
-Expect a fresh download of the four surviving files to produce a
-**different** SHA256 from the manifest even when the observations match:
-ERDDAP stamps the generation time into the `history` attribute it writes,
-so the bytes differ by construction. The manifest hashes authenticate the
-archived copies and let `/provenance` tie a prediction to a specific file;
-they are not a checksum you can verify a re-download against.
+The exact queries, the SHA256 table, and the commands to run the pipeline
+from the committed Silver layer are in
+[docs/data-provenance.md](docs/data-provenance.md).
 
 ---
 
@@ -694,6 +540,12 @@ This endpoint runs dense retrieval over the indexed metadata and reports. Asked 
 This endpoint answers a question with retrieval-augmented generation. The response carries the generated answer and every chunk it was grounded in, so you can check the answer instead of trusting it. The check is easy to run here. Every claim the answer makes appears word for word in the top-ranked chunk below it, including `oxygen_corrected`, the file `onc_oxygen.nc`, and the Sea-Bird SBE 63 sensor 631500. `llama3` runs locally through Ollama and answers in about a minute on CPU.
 
 ![POST /ask](docs/demo/ask.png)
+
+Generation is the one part of this project that needs software the repo
+does not ship. With no Ollama server reachable the endpoint does not fail:
+it returns the retrieved chunks with `llm_available: false` and a note
+explaining how to start one. Retrieval, which is the half that is actually
+measured, needs no LLM.
 
 ### `POST /eval/retrieval`
 

@@ -1,5 +1,5 @@
-from app.spark_jobs.session import get_spark
 from app.spark_jobs.features import build_temperature_features
+from app.spark_jobs.session import get_spark
 
 
 def main():

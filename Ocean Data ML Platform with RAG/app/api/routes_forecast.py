@@ -1,9 +1,11 @@
 import json
+
 from fastapi import APIRouter
+
 from app.core.settings import settings
 
-
 router = APIRouter()
+
 
 @router.get("/forecast")
 def forecast():

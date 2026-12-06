@@ -1,10 +1,11 @@
 from pathlib import Path
+
 import joblib
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from app.core.settings import settings
 
+from app.core.settings import settings
 
 router = APIRouter(tags=["prediction"])
 
@@ -39,11 +40,22 @@ def predict(payload: PredictRequest):
     if not feature_cols:
         raise HTTPException(status_code=500, detail="Model package missing feature columns.")
 
-    input_values = {"hour": payload.hour, "dayofyear": payload.dayofyear, "lag_1": payload.lag_1,
-                    "lag_3": payload.lag_3, "lag_6": payload.lag_6}
+    input_values = {
+        "hour": payload.hour,
+        "dayofyear": payload.dayofyear,
+        "lag_1": payload.lag_1,
+        "lag_3": payload.lag_3,
+        "lag_6": payload.lag_6,
+    }
 
     row = {col: input_values.get(col, 0) for col in feature_cols}
     X = pd.DataFrame([row], columns=feature_cols)
     prediction = model.predict(X)[0]
-    return {"prediction": float(prediction), "target": "sea_water_temperature", "unit": "degC", 
-            "features_used": feature_cols, "input": input_values, "model_metrics": package.get("metrics", {})}
+    return {
+        "prediction": float(prediction),
+        "target": "sea_water_temperature",
+        "unit": "degC",
+        "features_used": feature_cols,
+        "input": input_values,
+        "model_metrics": package.get("metrics", {}),
+    }

@@ -4,6 +4,7 @@ import os
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+
 from app.core.settings import settings
 from app.ml.experiment_tracker import log_run
 
@@ -45,26 +46,52 @@ def _builtin_eval_set():
     deliberately does not.
     """
     pairs = [
-        ("Which Ocean Networks Canada sensor recorded the water's temperature?",
-         ["onc", "temperature"], ["onc_temperature.nc"]),
-        ("Which NOAA dataset holds sea surface temperature readings?",
-         ["noaa", "temp"], ["noaa_sst.nc"]),
-        ("What variable would show whether the seawater is getting saltier?",
-         ["salinity"], ["onc_salinity.nc"]),
-        ("Which sensor tracks how much oxygen is dissolved in the water?",
-         ["oxygen"], ["onc_oxygen.nc"]),
-        ("Is there a file that records barometric or water pressure readings?",
-         ["pressure"], ["noaa_pressure.nc"]),
-        ("Which file has wind speed measurements?",
-         ["wind"], ["noaa_wind.nc"]),
-        ("How accurate is the trained temperature forecasting model?",
-         ["rmse", "r2"], ["model-metrics"]),
-        ("What hyperparameters did the Optuna search settle on for the tuned model?",
-         ["best_params"], ["hyperparameter-search"]),
-        ("Does forecasting skill for ocean water temperature change at longer time horizons?",
-         ["horizon_seconds"], ["horizon-experiment"]),
-        ("Is air temperature more predictable than water temperature at longer horizons?",
-         ["horizon_minutes"], ["air-temperature-benchmark"]),
+        (
+            "Which Ocean Networks Canada sensor recorded the water's temperature?",
+            ["onc", "temperature"],
+            ["onc_temperature.nc"],
+        ),
+        (
+            "Which NOAA dataset holds sea surface temperature readings?",
+            ["noaa", "temp"],
+            ["noaa_sst.nc"],
+        ),
+        (
+            "What variable would show whether the seawater is getting saltier?",
+            ["salinity"],
+            ["onc_salinity.nc"],
+        ),
+        (
+            "Which sensor tracks how much oxygen is dissolved in the water?",
+            ["oxygen"],
+            ["onc_oxygen.nc"],
+        ),
+        (
+            "Is there a file that records barometric or water pressure readings?",
+            ["pressure"],
+            ["noaa_pressure.nc"],
+        ),
+        ("Which file has wind speed measurements?", ["wind"], ["noaa_wind.nc"]),
+        (
+            "How accurate is the trained temperature forecasting model?",
+            ["rmse", "r2"],
+            ["model-metrics"],
+        ),
+        (
+            "What hyperparameters did the Optuna search settle on for the tuned model?",
+            ["best_params"],
+            ["hyperparameter-search"],
+        ),
+        (
+            "Does forecasting skill for ocean water temperature change at longer time horizons?",
+            ["horizon_seconds"],
+            ["horizon-experiment"],
+        ),
+        (
+            "Is air temperature more predictable than water temperature at longer horizons?",
+            ["horizon_minutes"],
+            ["air-temperature-benchmark"],
+        ),
     ]
     return [RetrievalEvalExample(q, t, d) for q, t, d in pairs]
 
@@ -136,8 +163,7 @@ def _readable_key(keys):
     named = [k for k in keys if "." in k]
     if named:
         return sorted(named)[0]
-    non_hex = [k for k in keys
-               if not re.fullmatch(r"[0-9a-f]{32,}", k or "")]
+    non_hex = [k for k in keys if not re.fullmatch(r"[0-9a-f]{32,}", k or "")]
     return sorted(non_hex or keys)[0]
 
 
@@ -149,7 +175,7 @@ def _ranked_doc_keys(results):
     document, not two.
     """
     ordered = []
-    seen = set()
+    seen: set[str] = set()
     for row in results:
         keys = frozenset(_doc_keys(row))
         if not keys or keys & seen:
@@ -163,10 +189,10 @@ def _ndcg(ranked, relevant):
     """Binary-relevance nDCG over the retrieved document ranking."""
     if not relevant:
         return 0.0
-    dcg = sum(1.0 / math.log2(i + 2)
-              for i, keys in enumerate(ranked) if keys & relevant)
-    ideal = sum(1.0 / math.log2(i + 2)
-                for i in range(min(len(relevant), len(ranked) or len(relevant))))
+    dcg = sum(1.0 / math.log2(i + 2) for i, keys in enumerate(ranked) if keys & relevant)
+    ideal = sum(
+        1.0 / math.log2(i + 2) for i in range(min(len(relevant), len(ranked) or len(relevant)))
+    )
     return (dcg / ideal) if ideal else 0.0
 
 
@@ -199,12 +225,14 @@ def evaluate_retriever(retriever, examples=None, top_k=None):
 
         # -- doc-level ground truth -------------------------------------
         relevant = {_normalize(d) for d in example.relevant_docs if d}
-        ranked = [frozenset(_normalize(k) for k in keys)
-                  for keys in _ranked_doc_keys(results)]
+        ranked = [frozenset(_normalize(k) for k in keys) for keys in _ranked_doc_keys(results)]
         found = [i for i, keys in enumerate(ranked) if keys & relevant]
         doc_hit = 1 if found else 0
-        doc_recall = (len({k for i in found for k in ranked[i] if k in relevant})
-                      / len(relevant)) if relevant else 0.0
+        doc_recall = (
+            (len({k for i in found for k in ranked[i] if k in relevant}) / len(relevant))
+            if relevant
+            else 0.0
+        )
         rr = (1.0 / (found[0] + 1)) if found else 0.0
 
         rows.append(
@@ -225,8 +253,11 @@ def evaluate_retriever(retriever, examples=None, top_k=None):
         )
 
     n = max(len(rows), 1)
-    graded = [r for r in rows if r.relevant_docs] or None
-    g = len(graded) if graded else 0
+    # No `or None` here: an empty list is already falsy, so collapsing it to
+    # None changed nothing at runtime while making `graded` Optional, which
+    # meant every use below had to be read as a possible None dereference.
+    graded = [r for r in rows if r.relevant_docs]
+    g = len(graded)
 
     metrics = {
         # Legacy lexical metrics. Reported first because the published figures
@@ -236,12 +267,14 @@ def evaluate_retriever(retriever, examples=None, top_k=None):
         "term_recall": sum(r.term_recall for r in rows) / n,
     }
     if g:
-        metrics.update({
-            "doc_hit_at_k": sum(r.doc_hit_at_k for r in graded) / g,
-            "recall_at_k": sum(r.recall_at_k for r in graded) / g,
-            "mrr": sum(r.reciprocal_rank for r in graded) / g,
-            "ndcg_at_k": sum(r.ndcg_at_k for r in graded) / g,
-        })
+        metrics.update(
+            {
+                "doc_hit_at_k": sum(r.doc_hit_at_k for r in graded) / g,
+                "recall_at_k": sum(r.recall_at_k for r in graded) / g,
+                "mrr": sum(r.reciprocal_rank for r in graded) / g,
+                "ndcg_at_k": sum(r.ndcg_at_k for r in graded) / g,
+            }
+        )
 
     return {
         "num_queries": len(rows),
@@ -268,4 +301,7 @@ def save_retrieval_eval(summary):
         experiment_name=settings.mlflow_rag_experiment_name,
     )
 
-    return {"summary_path": str(settings.rag_eval_report_path), "rows_path": str(settings.rag_eval_rows_path)}
+    return {
+        "summary_path": str(settings.rag_eval_report_path),
+        "rows_path": str(settings.rag_eval_rows_path),
+    }

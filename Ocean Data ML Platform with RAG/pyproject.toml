@@ -1,0 +1,42 @@
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["notebooks", "mlruns", "artifacts"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "F",   # pyflakes
+    "I",   # import sorting
+    "UP",  # pyupgrade
+    "B",   # bugbear
+    "SIM", # simplify
+]
+# E501 is handled by the formatter; B008 fires on FastAPI's Depends() in
+# signature defaults, which is the documented way to declare dependencies.
+# UP031 would rewrite the printf formatting in the CLI report scripts, where
+# aligned output relies on things like "%-*s" with a computed width. f-strings
+# express that less clearly and a mistranslation silently garbles a results
+# table, so printf stays in those two files.
+ignore = ["E501", "B008", "UP031"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["app"]
+ignore_missing_imports = true
+# follow_imports=skip keeps mypy from walking into pyspark, mlflow and
+# sentence-transformers, which otherwise pushes a cold run past 15 minutes and
+# makes it useless as a CI gate.
+follow_imports = "skip"
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+# The Spark, xarray and sentence-transformers surfaces are largely untyped, so
+# strict mode would be noise. This catches real signature and None errors
+# without demanding annotations on every helper.
+disallow_untyped_defs = false
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["pyspark.*", "xarray.*", "netCDF4.*", "qdrant_client.*", "faiss.*", "mlflow.*"]
+ignore_errors = true

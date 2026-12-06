@@ -1,10 +1,12 @@
 import json
+
 import joblib
 from fastapi import APIRouter
+
 from app.core.settings import settings
 
-
 router = APIRouter()
+
 
 @router.get("/metrics")
 def metrics():
@@ -24,4 +26,7 @@ def metrics():
     if not baseline_metrics and not tuned_metrics and not rag_metrics:
         return {"message": "No metrics found. Run evaluation scripts first."}
 
-    return {"forecasting": {"baseline": baseline_metrics, "tuned": tuned_metrics}, "retrieval": rag_metrics}
+    return {
+        "forecasting": {"baseline": baseline_metrics, "tuned": tuned_metrics},
+        "retrieval": rag_metrics,
+    }

@@ -1,6 +1,8 @@
 import ast
 from pathlib import Path
+
 import jsonlines
+
 from app.core.settings import settings
 
 USEFUL_ATTRS = ["device_name", "time_coverage_start", "time_coverage_end", "DOI"]
@@ -44,10 +46,26 @@ def load_docs():
                 )
 
     report_docs = [
-        ("model-metrics", settings.metrics_report_path, "Baseline XGBoost water temperature forecasting model metrics"),
-        ("hyperparameter-search", settings.artifacts_dir / "reports" / "hyperparameter_search.json", "Optuna hyperparameter search results for the tuned XGBoost water temperature model"),
-        ("horizon-experiment", settings.horizon_report_path, "Persistence baseline vs. XGBoost forecast error across horizons, with and without cross-sensor context, for ocean water temperature"),
-        ("air-temperature-benchmark", settings.air_temp_report_path, "Persistence baseline vs. XGBoost forecast error across horizons, with and without pressure and wind context, for air temperature"),
+        (
+            "model-metrics",
+            settings.metrics_report_path,
+            "Baseline XGBoost water temperature forecasting model metrics",
+        ),
+        (
+            "hyperparameter-search",
+            settings.artifacts_dir / "reports" / "hyperparameter_search.json",
+            "Optuna hyperparameter search results for the tuned XGBoost water temperature model",
+        ),
+        (
+            "horizon-experiment",
+            settings.horizon_report_path,
+            "Persistence baseline vs. XGBoost forecast error across horizons, with and without cross-sensor context, for ocean water temperature",
+        ),
+        (
+            "air-temperature-benchmark",
+            settings.air_temp_report_path,
+            "Persistence baseline vs. XGBoost forecast error across horizons, with and without pressure and wind context, for air temperature",
+        ),
     ]
     for doc_id, path, description in report_docs:
         path = Path(path)
@@ -66,7 +84,10 @@ def load_docs():
 
 
 def ensure_rag_ready(app):
-    if getattr(app.state, "retriever", None) is not None and getattr(app.state, "answerer", None) is not None:
+    if (
+        getattr(app.state, "retriever", None) is not None
+        and getattr(app.state, "answerer", None) is not None
+    ):
         return
 
     docs = load_docs()
@@ -75,10 +96,10 @@ def ensure_rag_ready(app):
         app.state.answerer = None
         return
 
+    from app.rag.answerer import RAGAnswerer
+    from app.rag.llm_client import LLMClient
     from app.retrieval.index_builder import build_index
     from app.retrieval.retriever import Retriever
-    from app.rag.llm_client import LLMClient
-    from app.rag.answerer import RAGAnswerer
 
     store = build_index(docs, settings.embedding_model)
     app.state.retriever = Retriever(store, settings.embedding_model)

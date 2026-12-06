@@ -1,4 +1,5 @@
-from pyspark.sql import functions as F, Window
+from pyspark.sql import Window
+from pyspark.sql import functions as F
 
 
 def build_temperature_features(df):

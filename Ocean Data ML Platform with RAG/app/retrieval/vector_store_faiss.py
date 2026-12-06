@@ -1,5 +1,6 @@
 import pickle
 from pathlib import Path
+
 import faiss
 
 
@@ -15,7 +16,7 @@ class FaissStore:
     def search(self, query_embedding, top_k=5):
         scores, idxs = self.index.search(query_embedding.astype("float32"), top_k)
         results = []
-        for score, idx in zip(scores[0], idxs[0]):
+        for score, idx in zip(scores[0], idxs[0], strict=False):
             if idx != -1:
                 results.append({"score": float(score), "metadata": self.metadata[idx]})
 

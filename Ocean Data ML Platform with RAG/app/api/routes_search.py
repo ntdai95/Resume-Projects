@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query, Request
 
-
 router = APIRouter()
+
 
 @router.get("/search")
 def search(request: Request, q: str, top_k: int = Query(default=5, ge=1, le=20)):

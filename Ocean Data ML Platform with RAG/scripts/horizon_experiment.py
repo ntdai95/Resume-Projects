@@ -1,8 +1,10 @@
 import json
+
 import matplotlib.pyplot as plt
 import pandas as pd
-from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
+from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 from xgboost import XGBRegressor
+
 from app.core.settings import settings
 
 HORIZONS_SAMPLES = [1, 30, 300, 900, 1800, 3600, 7200]
@@ -10,8 +12,14 @@ SAMPLE_INTERVAL_S = 1.015
 MERGE_TOLERANCE = pd.Timedelta("2s")
 
 XGB_PARAMS = dict(
-    n_estimators=300, max_depth=6, learning_rate=0.05, subsample=0.9,
-    colsample_bytree=0.9, random_state=42, objective="reg:squarederror", n_jobs=-1,
+    n_estimators=300,
+    max_depth=6,
+    learning_rate=0.05,
+    subsample=0.9,
+    colsample_bytree=0.9,
+    random_state=42,
+    objective="reg:squarederror",
+    n_jobs=-1,
 )
 
 UNIVARIATE_FEATURES = ["lag_1", "lag_3", "lag_6", "trend", "hour", "dayofyear"]
@@ -33,8 +41,12 @@ def load_aligned_onc_series():
     salinity = load_variable_series(df, "salinity", "salinity")
     oxygen = load_variable_series(df, "oxygen_corrected", "oxygen_corrected")
 
-    merged = pd.merge_asof(temp, salinity, on="time_ts", direction="backward", tolerance=MERGE_TOLERANCE)
-    merged = pd.merge_asof(merged, oxygen, on="time_ts", direction="backward", tolerance=MERGE_TOLERANCE)
+    merged = pd.merge_asof(
+        temp, salinity, on="time_ts", direction="backward", tolerance=MERGE_TOLERANCE
+    )
+    merged = pd.merge_asof(
+        merged, oxygen, on="time_ts", direction="backward", tolerance=MERGE_TOLERANCE
+    )
     merged = merged.dropna(subset=["salinity", "oxygen_corrected"]).reset_index(drop=True)
 
     merged["lag_1"] = merged["temperature"].shift(1)
@@ -82,20 +94,24 @@ def run_horizon(df, horizon):
 def main():
     settings.ensure_dirs()
     df = load_aligned_onc_series()
-    print(f"Aligned ONC series: {len(df)} rows spanning {df['time_ts'].min()} to {df['time_ts'].max()}")
+    print(
+        f"Aligned ONC series: {len(df)} rows spanning {df['time_ts'].min()} to {df['time_ts'].max()}"
+    )
 
     results = []
     for horizon in HORIZONS_SAMPLES:
         persist_metrics, uni_metrics, ctx_metrics, n_test = run_horizon(df, horizon)
         horizon_s = horizon * SAMPLE_INTERVAL_S
-        results.append({
-            "horizon_samples": horizon,
-            "horizon_seconds": horizon_s,
-            "test_rows": n_test,
-            "persistence": persist_metrics,
-            "xgboost_univariate": uni_metrics,
-            "xgboost_with_context": ctx_metrics,
-        })
+        results.append(
+            {
+                "horizon_samples": horizon,
+                "horizon_seconds": horizon_s,
+                "test_rows": n_test,
+                "persistence": persist_metrics,
+                "xgboost_univariate": uni_metrics,
+                "xgboost_with_context": ctx_metrics,
+            }
+        )
         print(
             f"horizon={horizon} ({horizon_s:.0f}s)  "
             f"persistence_rmse={persist_metrics['rmse']:.5f}  "
@@ -107,9 +123,24 @@ def main():
 
     horizons_s = [r["horizon_seconds"] for r in results]
     plt.figure()
-    plt.plot(horizons_s, [r["persistence"]["rmse"] for r in results], marker="o", label="Naive persistence")
-    plt.plot(horizons_s, [r["xgboost_univariate"]["rmse"] for r in results], marker="o", label="XGBoost (temperature only)")
-    plt.plot(horizons_s, [r["xgboost_with_context"]["rmse"] for r in results], marker="o", label="XGBoost (+ salinity, oxygen)")
+    plt.plot(
+        horizons_s,
+        [r["persistence"]["rmse"] for r in results],
+        marker="o",
+        label="Naive persistence",
+    )
+    plt.plot(
+        horizons_s,
+        [r["xgboost_univariate"]["rmse"] for r in results],
+        marker="o",
+        label="XGBoost (temperature only)",
+    )
+    plt.plot(
+        horizons_s,
+        [r["xgboost_with_context"]["rmse"] for r in results],
+        marker="o",
+        label="XGBoost (+ salinity, oxygen)",
+    )
     plt.xscale("log")
     plt.xlabel("Forecast horizon (seconds, log scale)")
     plt.ylabel("RMSE (degC)")

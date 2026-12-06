@@ -1,5 +1,5 @@
-from app.spark_jobs.session import get_spark
 from app.spark_jobs.harmonize import harmonize_observations
+from app.spark_jobs.session import get_spark
 
 
 def main():
@@ -16,5 +16,5 @@ def main():
     spark.stop()
 
 
-if __name__ == "__main__": 
+if __name__ == "__main__":
     main()

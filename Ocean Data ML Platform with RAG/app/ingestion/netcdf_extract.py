@@ -1,5 +1,5 @@
-import xarray as xr
 import pandas as pd
+import xarray as xr
 from pandas.api.types import is_numeric_dtype
 
 
@@ -46,15 +46,19 @@ def extract_netcdf_to_frames(file_path):
         obs_frames.append(df)
 
     obs_df = pd.concat(obs_frames, ignore_index=True) if obs_frames else pd.DataFrame()
-    meta_df = pd.DataFrame([
-        {
-            "source_file": str(file_path),
-            "variables": ",".join(list(ds.data_vars)),
-            "numeric_variables": ",".join([v for v in measurement_vars if v not in skipped_variables]),
-            "skipped_variables": ",".join(skipped_variables),
-            "coordinates": ",".join(list(ds.coords)),
-            "attrs": str(dict(ds.attrs)),
-        }
-    ])
+    meta_df = pd.DataFrame(
+        [
+            {
+                "source_file": str(file_path),
+                "variables": ",".join(list(ds.data_vars)),
+                "numeric_variables": ",".join(
+                    [v for v in measurement_vars if v not in skipped_variables]
+                ),
+                "skipped_variables": ",".join(skipped_variables),
+                "coordinates": ",".join(list(ds.coords)),
+                "attrs": str(dict(ds.attrs)),
+            }
+        ]
+    )
 
     return obs_df, meta_df

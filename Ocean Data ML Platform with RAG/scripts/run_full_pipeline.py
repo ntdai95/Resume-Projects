@@ -1,7 +1,6 @@
 import subprocess
 import sys
 
-
 STEPS = [
     ("Extract manifest", [sys.executable, "-m", "scripts.extract_manifest"]),
     ("Spark harmonize", [sys.executable, "-m", "scripts.spark_harmonize"]),

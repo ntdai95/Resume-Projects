@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-
 router = APIRouter()
+
 
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=1)

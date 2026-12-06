@@ -1,4 +1,4 @@
-.PHONY: manifest harmonize features train evaluate hyperparameters index benchmark compare significance sample clean setup services all api demo test
+.PHONY: manifest harmonize ingest features train evaluate hyperparameters index benchmark compare significance sample clean clean-tracked setup services all all-from-raw api demo test lint typecheck check
 
 manifest:
 	python -m scripts.extract_manifest
@@ -35,14 +35,21 @@ sample:
 	DATA_DIR=data/sample python -m scripts.extract_manifest
 	DATA_DIR=data/sample python -m scripts.run_rag_benchmark
 
+# Only the regenerable layers. data/silver/ and data/manifests/ are tracked in
+# git and the manifest cannot be rebuilt without the raw .nc files, two of
+# which are withdrawn upstream, so clean must not touch them.
 clean:
 	rm -rf data/bronze/*
-	rm -rf data/silver/*
 	rm -rf data/gold/*
-	rm -rf data/manifests/*
 	rm -rf artifacts/models/*
 	rm -rf artifacts/reports/*
 	rm -rf artifacts/plots/*
+
+# Wipes the tracked layers too. Only safe with the raw NetCDF on hand, and
+# `git restore` is the easier way back.
+clean-tracked: clean
+	rm -rf data/silver/*
+	rm -rf data/manifests/*
 
 setup:
 	pip install -r requirements.txt
@@ -50,7 +57,25 @@ setup:
 services:
 	docker compose up -d qdrant
 
-all: manifest harmonize features train evaluate hyperparameters index benchmark
+# What a fresh clone can run. data/silver/ is tracked, so everything from
+# feature building onward works without the raw NetCDF.
+all: features train evaluate hyperparameters index benchmark
+
+# The two steps a clone cannot run: extract_manifest reads the raw .nc files
+# (two of the six are withdrawn upstream) and spark_harmonize reads
+# data/bronze/, untracked because observations.parquet is a single 136 MB file.
+ingest: manifest harmonize
+
+all-from-raw: ingest all
+
+lint:
+	ruff check app scripts tests
+	ruff format --check app scripts tests
+
+typecheck:
+	mypy app scripts
+
+check: lint typecheck test
 
 api:
 	uvicorn app.main:app

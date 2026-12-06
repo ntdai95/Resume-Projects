@@ -1,6 +1,6 @@
+from app.core.settings import settings
 from app.rag.runtime import load_docs
 from app.retrieval.index_builder import build_index
-from app.core.settings import settings
 
 
 def main():

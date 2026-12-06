@@ -20,5 +20,9 @@ joblib==1.4.2
 pytest==8.3.4
 matplotlib==3.9.2
 requests==2.32.3
-optuna>=3.6.0
+optuna==4.8.0
 streamlit==1.39.0
+ruff==0.8.4
+mypy==1.14.0
+types-PyYAML==6.0.12.20240917
+types-requests==2.32.0.20241016

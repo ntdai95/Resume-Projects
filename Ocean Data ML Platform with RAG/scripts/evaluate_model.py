@@ -1,6 +1,8 @@
 import json
+
 import matplotlib.pyplot as plt
 import numpy as np
+
 from app.core.settings import settings
 from app.ml.experiment_tracker import log_run
 from app.ml.train import train_xgboost_from_parquet
@@ -8,7 +10,9 @@ from app.ml.train import train_xgboost_from_parquet
 
 def main():
     settings.ensure_dirs()
-    metrics, details = train_xgboost_from_parquet(str(settings.gold_features_path), str(settings.temp_model_path))
+    metrics, details = train_xgboost_from_parquet(
+        str(settings.gold_features_path), str(settings.temp_model_path)
+    )
     settings.metrics_report_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     print("Saved metrics:")
     print(json.dumps(metrics, indent=2))

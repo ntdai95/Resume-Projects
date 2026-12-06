@@ -1,4 +1,5 @@
 import mlflow
+
 from app.core.settings import settings
 
 
@@ -8,6 +9,6 @@ def log_run(run_name, params, metrics, experiment_name=None):
     with mlflow.start_run(run_name=run_name):
         if params:
             mlflow.log_params(params)
-            
+
         if metrics:
             mlflow.log_metrics(metrics)
