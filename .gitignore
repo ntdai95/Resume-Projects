@@ -7,34 +7,6 @@ data/
 !Parallel Image Processing Engine/data/in/small/test_img.png
 !Parallel Image Processing Engine/data/out/
 !Parallel Image Processing Engine/data/out/.gitkeep
-# A committed 2000-row slice of each NetCDF source (392 KB total) so the
-# pipeline is runnable from a clone: DATA_DIR="data/sample" builds the
-# manifest, the RAG corpus and the retrieval benchmark without the 340 MB
-# download. git needs the parent directories un-ignored before the files.
-!Ocean Data ML Platform with RAG/data/
-Ocean Data ML Platform with RAG/data/*
-!Ocean Data ML Platform with RAG/data/sample/
-Ocean Data ML Platform with RAG/data/sample/*
-!Ocean Data ML Platform with RAG/data/sample/raw/
-!Ocean Data ML Platform with RAG/data/sample/raw/**
-# The two layers that keep the project reproducible without the raw NetCDF
-# sources, which are not re-obtainable on demand: NOAA has withdrawn
-# CRCP_Carbonate_Chemistry_Atlantic and CRCP_Subsurface_Temp_USVI from its
-# ERDDAP ("Currently unknown datasetID"), so two of the six no longer resolve.
-#
-# silver/   all five canonical variables, 10.8M rows, zstd-19 (93 MB). gold/ is
-#           this filtered to temperature, so `make features` regenerates it and
-#           tracking both would duplicate 95 MB.
-# manifests/ cannot be regenerated at all: extract_manifest builds it from the
-#           raw .nc files, and load_docs() builds the RAG corpus from it.
-#
-# bronze/ stays out: it only feeds silver, and observations.parquet is a single
-# 136 MB file, over GitHub's 100 MB ceiling. Re-running spark_harmonize still
-# needs raw; everything from spark_build_features onward runs from silver.
-!Ocean Data ML Platform with RAG/data/manifests/
-!Ocean Data ML Platform with RAG/data/manifests/**
-!Ocean Data ML Platform with RAG/data/silver/
-!Ocean Data ML Platform with RAG/data/silver/**
 
 *.csv
 *.db
