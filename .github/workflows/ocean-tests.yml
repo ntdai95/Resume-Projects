@@ -66,7 +66,7 @@ jobs:
       # it being separate from pytest.
       - name: Validate data contracts
         run: |
-          pip install pandera==0.20.4 pyarrow pandas==2.2.2 python-dotenv==1.0.1
+          pip install pandera==0.20.4 pyarrow==17.0.0 pandas==2.2.2 python-dotenv==1.0.1
           python -m scripts.validate_data
 
   pytest:
