@@ -7,6 +7,17 @@ data/
 !Parallel Image Processing Engine/data/in/small/test_img.png
 !Parallel Image Processing Engine/data/out/
 !Parallel Image Processing Engine/data/out/.gitkeep
+# A committed 2000-row slice of each NetCDF source (392 KB total) so the
+# pipeline is runnable from a clone: DATA_DIR="data/sample" builds the
+# manifest, the RAG corpus and the retrieval benchmark without the 340 MB
+# download. git needs the parent directories un-ignored before the files.
+!Ocean Data ML Platform with RAG/data/
+Ocean Data ML Platform with RAG/data/*
+!Ocean Data ML Platform with RAG/data/sample/
+Ocean Data ML Platform with RAG/data/sample/*
+!Ocean Data ML Platform with RAG/data/sample/raw/
+!Ocean Data ML Platform with RAG/data/sample/raw/**
+
 *.csv
 *.db
 

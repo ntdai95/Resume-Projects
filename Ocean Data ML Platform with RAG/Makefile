@@ -1,4 +1,4 @@
-.PHONY: manifest harmonize features train evaluate hyperparameters index benchmark clean setup services all api demo test
+.PHONY: manifest harmonize features train evaluate hyperparameters index benchmark compare significance sample clean setup services all api demo test
 
 manifest:
 	python -m scripts.extract_manifest
@@ -23,6 +23,17 @@ index:
 
 benchmark:
 	python -m scripts.run_rag_benchmark
+
+compare:
+	python -m scripts.compare_retrievers
+
+significance:
+	python -m scripts.air_temperature_significance
+
+# Same corpus and benchmark from the committed 392 KB slice, no download.
+sample:
+	DATA_DIR=data/sample python -m scripts.extract_manifest
+	DATA_DIR=data/sample python -m scripts.run_rag_benchmark
 
 clean:
 	rm -rf data/bronze/*

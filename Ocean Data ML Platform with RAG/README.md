@@ -149,10 +149,41 @@ This is the crossover the ocean data never showed. Persistence wins at sub-hour 
 loses decisively from 3 hours out: at 6 and 12 hours its R² is actually
 **negative** (-0.57 and -1.95), while XGBoost with pressure and wind stays
 positive (0.39 and 0.20) and cuts RMSE by up to 48% at the 12-hour mark.
-Persistence partially recovers at exactly 24 hours, because "same time
-yesterday" is a genuinely strong forecast for a diurnal signal and none of
-this model's features (lags of a few minutes, plus categorical hour/day)
-give it an equivalent to that literal day-old reading.
+
+### Which of those gaps are real
+
+Every number above is a point estimate on one chronological split, and the
+sign changes four times down the table, which is exactly when a
+significance test earns its keep. `scripts/air_temperature_significance.py`
+runs a Diebold-Mariano test per horizon on the squared-error loss
+differential, with the Harvey-Leybourne-Newbold small-sample correction.
+Because h-step-ahead errors are serially correlated by construction, the
+variance is a Newey-West sum over h-1 lags (capped at 200, and the cap is
+reported in the output) rather than the raw variance, which would overstate
+significance badly at the long horizons.
+
+| Horizon | RMSE change | p | Verdict |
+|---|---|---|---|
+| 1 min | -55.3% | 7e-83 | persistence better |
+| 15 min | -20.3% | 1e-09 | persistence better |
+| 1 hr | -0.4% | **0.92** | **no significant difference** |
+| 3 hr | +28.6% | 2e-05 | XGBoost better |
+| 6 hr | +37.4% | 6e-07 | XGBoost better |
+| 12 hr | +48.1% | 2e-09 | XGBoost better |
+| 24 hr | -4.9% | **0.60** | **no significant difference** |
+
+The headline 48% at twelve hours survives the test. Two of the four
+horizons where persistence appears to win are not distinguishable from a
+tie, and that corrects what an earlier version of this section claimed:
+persistence does **not** measurably recover at 24 hours. "Same time
+yesterday" should be a strong forecast for a diurnal signal, and none of
+this model's features (lags of a few minutes, plus categorical hour and
+day) give it an equivalent to that literal day-old reading, so the
+recovery was a plausible story. The test says the -4.9% it rested on is
+noise. The honest reading of the table is three genuine wins, two genuine
+losses, and two ties. Full output, including the DM statistic and the lag
+count used at each horizon, is in
+`artifacts/reports/air_temperature_significance.json`.
 
 Cross-sensor context helps here, consistently, which is the opposite of
 the ocean result: barometric pressure trend is a standard meteorological
@@ -334,6 +365,28 @@ Every raw file is SHA256-hashed on ingestion (`app/ingestion/hashing.py`)
 and recorded in `data/manifests/source_manifest.jsonl`, so `/provenance`
 can trace any prediction or document back to the exact source file it came
 from.
+
+### Running it without the 340 MB download
+
+The six NetCDF files total about 340 MB and are not in git, which used to
+mean a clone could not run the pipeline at all. `data/sample/raw/` now
+carries a 2,000-row slice of each file (392 KB for all six), with the
+global attributes kept intact so the RAG corpus text, the device names and
+the DOIs are all still real:
+
+```bash
+DATA_DIR=data/sample python -m scripts.extract_manifest
+DATA_DIR=data/sample python -m scripts.run_rag_benchmark
+```
+
+That builds the same 10-document corpus (6 sources plus 4 experiment
+reports) and runs the retrieval benchmark end to end. It is a slice, not a
+substitute: the forecasting numbers in this README come from the full
+series and the sample is far too short to reproduce them.
+
+`DATA_DIR` now actually relocates the data layer. It previously moved only
+`settings.data_dir` while every other path kept a hardcoded `./data/...`
+default, so setting it looked supported and did close to nothing.
 
 A seventh source, ONC's Baynes Sound meteorological station (~120k rows,
 1-minute resolution, pulled live from ONC's public ERDDAP server), backs

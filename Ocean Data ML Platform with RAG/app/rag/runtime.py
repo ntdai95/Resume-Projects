@@ -15,7 +15,9 @@ def _parse_attrs(raw):
 
 def load_docs():
     docs = []
-    manifest_path = Path("data/manifests/source_manifest.jsonl")
+    # settings, not a literal path, so DATA_DIR=data/sample serves the corpus
+    # from the committed sample instead of the full 340 MB download.
+    manifest_path = Path(settings.manifest_path)
     if manifest_path.exists():
         with jsonlines.open(manifest_path) as reader:
             for row in reader:

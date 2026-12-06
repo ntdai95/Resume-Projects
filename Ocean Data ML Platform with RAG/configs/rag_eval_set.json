@@ -1,0 +1,70 @@
+{
+  "_comment": [
+    "Retrieval evaluation set. One entry per corpus document, so every document",
+    "is the answer to exactly one question and recall@k is meaningful.",
+    "",
+    "relevant_docs is the ground truth: the source file's basename for a document",
+    "built from the source manifest, or the literal doc_id for a report document.",
+    "Keying on the basename rather than the manifest sha256 keeps the entry valid",
+    "when the underlying NetCDF file is re-downloaded or re-hashed.",
+    "",
+    "relevant_terms is the older, weaker signal: strings expected to appear in the",
+    "retrieved text. It is kept because it measures something different (did the",
+    "retrieved passage actually mention the thing asked about) but it is a lexical",
+    "proxy, so a keyword baseline scores well on it by construction. Prefer the",
+    "doc-based metrics when comparing retrievers."
+  ],
+  "top_k": 2,
+  "queries": [
+    {
+      "question": "Which Ocean Networks Canada sensor recorded the water's temperature?",
+      "relevant_docs": ["onc_temperature.nc"],
+      "relevant_terms": ["onc", "temperature"]
+    },
+    {
+      "question": "Which NOAA dataset holds sea surface temperature readings?",
+      "relevant_docs": ["noaa_sst.nc"],
+      "relevant_terms": ["noaa", "temp"]
+    },
+    {
+      "question": "What variable would show whether the seawater is getting saltier?",
+      "relevant_docs": ["onc_salinity.nc"],
+      "relevant_terms": ["salinity"]
+    },
+    {
+      "question": "Which sensor tracks how much oxygen is dissolved in the water?",
+      "relevant_docs": ["onc_oxygen.nc"],
+      "relevant_terms": ["oxygen"]
+    },
+    {
+      "question": "Is there a file that records barometric or water pressure readings?",
+      "relevant_docs": ["noaa_pressure.nc"],
+      "relevant_terms": ["pressure"]
+    },
+    {
+      "question": "Which file has wind speed measurements?",
+      "relevant_docs": ["noaa_wind.nc"],
+      "relevant_terms": ["wind"]
+    },
+    {
+      "question": "How accurate is the trained temperature forecasting model?",
+      "relevant_docs": ["model-metrics"],
+      "relevant_terms": ["rmse", "r2"]
+    },
+    {
+      "question": "What hyperparameters did the Optuna search settle on for the tuned model?",
+      "relevant_docs": ["hyperparameter-search"],
+      "relevant_terms": ["best_params"]
+    },
+    {
+      "question": "Does forecasting skill for ocean water temperature change at longer time horizons?",
+      "relevant_docs": ["horizon-experiment"],
+      "relevant_terms": ["horizon_seconds"]
+    },
+    {
+      "question": "Is air temperature more predictable than water temperature at longer horizons?",
+      "relevant_docs": ["air-temperature-benchmark"],
+      "relevant_terms": ["horizon_minutes"]
+    }
+  ]
+}

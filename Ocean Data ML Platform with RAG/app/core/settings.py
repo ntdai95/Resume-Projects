@@ -10,11 +10,16 @@ class Settings:
     project_root = Path(os.getenv("PROJECT_ROOT", "."))
     data_dir = Path(os.getenv("DATA_DIR", "./data"))
     artifacts_dir = Path(os.getenv("ARTIFACTS_DIR", "./artifacts"))
-    manifest_path = Path(os.getenv("MANIFEST_PATH", "./data/manifests/source_manifest.jsonl"))
-    bronze_metadata_path = Path(os.getenv("BRONZE_METADATA_PATH", "./data/bronze/metadata.parquet"))
-    bronze_observations_path = Path(os.getenv("BRONZE_OBSERVATIONS_PATH", "./data/bronze/observations.parquet"))
-    silver_harmonized_path = Path(os.getenv("SILVER_HARMONIZED_PATH", "./data/silver/harmonized_observations.parquet"))
-    gold_features_path = Path(os.getenv("GOLD_FEATURES_PATH", "./data/gold/temperature_features.parquet"))
+    # Each data-layer path follows DATA_DIR unless its own variable is set, so
+    # pointing the pipeline at the committed sample is one knob instead of six.
+    # These used to default to a literal "./data/..." regardless of DATA_DIR,
+    # which made DATA_DIR look supported while moving almost nothing.
+    raw_dir = Path(os.getenv("RAW_DIR") or data_dir / "raw")
+    manifest_path = Path(os.getenv("MANIFEST_PATH") or data_dir / "manifests" / "source_manifest.jsonl")
+    bronze_metadata_path = Path(os.getenv("BRONZE_METADATA_PATH") or data_dir / "bronze" / "metadata.parquet")
+    bronze_observations_path = Path(os.getenv("BRONZE_OBSERVATIONS_PATH") or data_dir / "bronze" / "observations.parquet")
+    silver_harmonized_path = Path(os.getenv("SILVER_HARMONIZED_PATH") or data_dir / "silver" / "harmonized_observations.parquet")
+    gold_features_path = Path(os.getenv("GOLD_FEATURES_PATH") or data_dir / "gold" / "temperature_features.parquet")
     model_path = Path(os.getenv("MODEL_PATH", "./artifacts/models/temperature_forecaster.joblib"))
     temp_model_path = Path(os.getenv("TEMP_MODEL_PATH", "./artifacts/models/tmp_temperature_forecaster.joblib"))
     metrics_report_path = Path(os.getenv("METRICS_REPORT_PATH", "./artifacts/reports/model_metrics.json"))

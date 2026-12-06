@@ -4,9 +4,11 @@ from app.ingestion.hashing import sha256_file
 from app.ingestion.netcdf_extract import extract_netcdf_to_frames
 
 
-RAW_DIR = Path("data/raw")
-BRONZE_DIR = Path("data/bronze")
-MANIFEST_PATH = Path("data/manifests/source_manifest.jsonl")
+from app.core.settings import settings
+
+RAW_DIR = settings.raw_dir
+BRONZE_DIR = settings.bronze_observations_path.parent
+MANIFEST_PATH = settings.manifest_path
 
 def main():
     BRONZE_DIR.mkdir(parents=True, exist_ok=True)
