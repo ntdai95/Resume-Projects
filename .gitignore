@@ -19,6 +19,15 @@ data/
 .venv/
 .env
 
+# Tool caches. These were only listed in the per-project .gitignore files, so
+# removing a project directory used to make its caches committable.
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.pytest_cache/
+mlruns/
+
 # Python
 __pycache__/
 *.pyc
