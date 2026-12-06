@@ -60,10 +60,13 @@ jobs:
         run: mypy app
 
       # Runs the contracts against the committed Silver layer, which ships in
-      # the repo, so this gate needs no raw data and no Spark.
+      # the repo, so this gate needs no raw data and no Spark. Installing the
+      # four packages it imports rather than all of requirements.txt keeps the
+      # job off torch, pyspark, faiss and mlflow, which is the whole point of
+      # it being separate from pytest.
       - name: Validate data contracts
         run: |
-          pip install -r requirements.txt
+          pip install pandera==0.20.4 pyarrow pandas==2.2.2 python-dotenv==1.0.1
           python -m scripts.validate_data
 
   pytest:
